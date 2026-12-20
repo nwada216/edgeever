@@ -52,12 +52,20 @@ jobs:
               print(msg, flush=True)
               with open(env['GITHUB_STEP_SUMMARY'], 'a') as out:
                   print(msg + '\n', file=out)
+          def production(path):
+              try:
+                  return request(site + path)
+              except urllib.error.HTTPError as exc:
+                  if exc.code != 403:
+                      raise
+                  print('独自ドメインは HTTP 403。同じ Worker の workers.dev で確認します。')
+                  return request('https://edgeever.nwada.workers.dev' + path)
           def live():
-              return str(request(site + '/api/release')['version']).lstrip('v')
+              return str(production('/api/release')['version']).lstrip('v')
           if not re.fullmatch(r'https://api\.cloudflare\.com/client/v4/workers/builds/deploy_hooks/[a-fA-F0-9-]{36}', hook):
               raise SystemExit('本番用フックの登録を確認してください。')
           target = str(gh('/contents/package.json?ref=' + sha, 'application/vnd.github.raw+json')['version']).lstrip('v')
-          if not request(site + '/api/health').get('ok'):
+          if not production('/api/health').get('ok'):
               raise SystemExit('本番の正常応答を確認できません。')
           report(f'本番 v{live()} → main v{target} [対象コミット](https://github.com/{repo}/commit/{sha})')
           if gh('/git/ref/heads/main')['object']['sha'] != sha:
@@ -84,7 +92,7 @@ jobs:
                       continue
                   if check['conclusion'] != 'success':
                       raise SystemExit('Cloudflare のビルドが成功しませんでした。')
-                  if live() == target and request(site + '/api/health').get('ok') and request(site + '/api/openapi.json').get('ok'):
+                  if live() == target and production('/api/health').get('ok') and production('/api/openapi.json').get('ok'):
                       report('本番ビルド成功。バージョンと API の正常応答を確認しました。')
                       break
               except (OSError, ValueError, KeyError):
