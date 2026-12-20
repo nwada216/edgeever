@@ -42,7 +42,7 @@ jobs:
               def redirect_request(self, *args):
                   return None
           def request(url, headers=None, data=None):
-              req = urllib.request.Request(url, headers=headers or {}, data=data)
+              req = urllib.request.Request(url, headers={'User-Agent': 'EdgeEver-Release-Check/1.0', **(headers or {})}, data=data)
               with urllib.request.build_opener(NoRedirect).open(req, timeout=20) as r:
                   return json.load(r)
           def gh(path, accept='application/vnd.github+json'):
